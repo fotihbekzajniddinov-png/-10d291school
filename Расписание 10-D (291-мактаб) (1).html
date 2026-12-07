@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Расписание 10-D • 291-мактаб</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'media',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen antialiased selection:bg-indigo-500 selection:text-white transition-colors duration-200">
+
+  <!-- Главный контейнер -->
+  <div id="app" class="max-w-lg mx-auto px-4 pt-4 pb-12 sm:pt-6">
+    
+    <!-- Шапка приложения (скрывается в компактном виджет-режиме при желании, но оставляем минимальный заголовок) -->
+    <header id="mainHeader" class="flex items-center justify-between gap-2 mb-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+            Расписание <span class="text-indigo-600 dark:text-indigo-400">10-D</span>
+          </h1>
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60">
+            291-мактаб
+          </span>
+        </div>
+        <p id="currentDateSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          2026/2027 учебный год
+        </p>
+      </div>
+
+      <!-- Кнопки управления режимами -->
+      <div class="flex items-center gap-1.5">
+        <button id="widgetModeBtn" onclick="toggleWidgetMode()" title="Виджет-режим (ультракомпактный)"
+          class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition shadow-xs flex items-center gap-1.5 text-xs font-medium">
+          <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+          </svg>
+          <span id="widgetModeLabel" class="hidden sm:inline">Виджет</span>
+        </button>
+
+        <button id="copyBtn" onclick="copyDaySchedule()" title="Скопировать расписание на выбранный день"
+          class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition shadow-xs flex items-center gap-1.5 text-xs font-medium">
+          <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <span class="hidden sm:inline">Копировать</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Живой баннер статуса (текущий урок / перемена / обратный отсчёт) -->
+    <section id="liveBanner" class="mb-4 rounded-2xl p-3.5 sm:p-4 bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-700 text-white shadow-md shadow-indigo-500/15 relative overflow-hidden">
+      <div class="flex items-start justify-between gap-3 relative z-10">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2 mb-1">
+            <span id="livePulse" class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
+            <span id="liveStatusLabel" class="text-[11px] font-bold uppercase tracking-wider text-indigo-100">
+              Сейчас
+            </span>
+            <span id="simBadge" class="hidden text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-200 border border-amber-300/30">
+              Симуляция
+            </span>
+          </div>
+          <h2 id="liveMainTitle" class="text-base sm:text-lg font-bold truncate leading-snug">
+            Загрузка статуса...
+          </h2>
+          <p id="liveSubInfo" class="text-xs text-indigo-100/90 mt-0.5 truncate">
+            Проверка расписания звонков
+          </p>
+        </div>
+
+        <div class="text-right shrink-0 flex flex-col items-end">
+          <div id="liveCountdown" class="text-lg sm:text-xl font-extrabold tabular-nums tracking-tight bg-white/15 backdrop-blur-xs px-2.5 py-1 rounded-xl border border-white/15">
+            --:--
+          </div>
+          <button onclick="toggleSimPanel()" class="mt-1.5 text-[11px] text-indigo-200 hover:text-white underline decoration-indigo-300/50 underline-offset-2 transition">
+            Тест времени
+          </button>
+        </div>
+      </div>
+
+      <!-- Панель симуляции времени (скрыта по умолчанию) -->
+      <div id="simPanel" class="hidden mt-3 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <label for="simTimeInput" class="text-indigo-100 font-medium">Время:</label>
+          <input type="time" id="simTimeInput" value="09:10" onchange="applySimulatedTime()"
+            class="bg-white/15 text-white border border-white/25 rounded-lg px-2 py-1 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-white/40" />
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="setQuickSim('08:15')" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 transition">1-й урок</button>
+          <button onclick="setQuickSim('10:30')" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 transition">Перемена</button>
+          <button onclick="resetSimulatedTime()" class="px-2 py-1 rounded-lg bg-rose-500/30 hover:bg-rose-500/50 text-rose-100 font-medium transition">Сброс</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Панель навигации по дням недели и фильтр подгрупп -->
+    <div id="controlsSection" class="space-y-3 mb-4">
+      <!-- Вкладки дней недели -->
+      <nav aria-label="Дни недели" class="grid grid-cols-6 gap-1.5 bg-slate-200/70 dark:bg-slate-900 p-1 rounded-2xl border border-slate-200/50 dark:border-slate-800/80">
+        <button data-day="1" onclick="selectDay(1)" class="day-tab py-2 rounded-xl text-xs sm:text-sm font-bold transition-all">Пн</button>
+        <button data-day="2" onclick="selectDay(2)" class="day-tab py-2 rounded-xl text-xs sm:text-sm font-bold transition-all">Вт</button>
+        <button data-day="3" onclick="selectDay(3)" class="day-tab py-2 rounded-xl text-xs sm:text-sm font-bold transition-all">Ср</button>
+        <button data-day="4" onclick="selectDay(4)" class="day-tab py-2 rounded-xl text-xs sm:text-sm font-bold transition-all">Чт</button>
+        <button data-day="5" onclick="selectDay(5)" class="day-tab py-2 rounded-xl text-xs sm:text-sm font-bold transition-all">Пт</button>
+        <button data-day="6" onclick="selectDay(6)" class="day-tab py-2 rounded-xl text-xs sm:text-sm font-bold transition-all">Сб</button>
+      </nav>
+
+      <!-- Фильтр подгрупп и заголовок выбранного дня -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5">
+          <span id="selectedDayFullTitle" class="text-sm font-bold text-slate-800 dark:text-slate-200">Понедельник</span>
+          <span id="todayBadge" class="hidden text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+            Сегодня
+          </span>
+        </div>
+
+        <!-- Переключатель подгрупп -->
+        <div class="inline-flex rounded-xl bg-slate-200/70 dark:bg-slate-900 p-0.5 border border-slate-200/60 dark:border-slate-800" role="group">
+          <button data-group="all" onclick="selectSubgroup('all')" class="group-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all">Все</button>
+          <button data-group="1" onclick="selectSubgroup('1')" class="group-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all">1 гр.</button>
+          <button data-group="2" onclick="selectSubgroup('2')" class="group-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all">2 гр.</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Список карточек уроков -->
+    <main id="lessonsContainer" class="space-y-2.5">
+      <!-- Карточки рендерятся через JS -->
+    </main>
+
+    <!-- Компактная подсказка внизу -->
+    <footer id="appFooter" class="mt-6 text-center">
+      <div class="inline-flex flex-wrap items-center justify-center gap-2">
+        <button onclick="copyDaySchedule()" class="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 bg-white dark:bg-slate-900 px-3.5 py-2 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs transition active:scale-95">
+          📋 Копировать расписание на день
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Всплывающее уведомление (Toast вместо alert) -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
+    <div id="toastText" class="bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg">
+      Скопировано!
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. БАЗА ДАННЫХ РАСПИСАНИЯ 10-D (291-мактаб, 2026/2027)
+    // =========================================================================
+    const BELL_SCHEDULE = [
+      { num: 1, start: "08:00", end: "08:45" },
+      { num: 2, start: "08:50", end: "09:35" },
+      { num: 3, start: "09:40", end: "10:25" },
+      { num: 4, start: "10:35", end: "11:20" },
+      { num: 5, start: "11:25", end: "12:10" },
+      { num: 6, start: "12:15", end: "13:00" }
+    ];
+
+    const DAY_NAMES = {
+      1: { short: "Пн", full: "Понедельник" },
+      2: { short: "Вт", full: "Вторник" },
+      3: { short: "Ср", full: "Среда" },
+      4: { short: "Чт", full: "Четверг" },
+      5: { short: "Пт", full: "Пятница" },
+      6: { short: "Сб", full: "Суббота" }
+    };
+
+    // Цветовые бейджи по категориям предметов
+    const SUBJECT_STYLES = {
+      "Алгебра": { badge: "Математика", color: "bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300" },
+      "Геометрия": { badge: "Математика", color: "bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300" },
+      "Химия": { badge: "Естеств.", color: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300" },
+      "Биология": { badge: "Естеств.", color: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300" },
+      "Физика": { badge: "Точные", color: "bg-cyan-100 text-cyan-700 dark:bg-cyan-950/80 dark:text-cyan-300" },
+      "Информатика": { badge: "IT", color: "bg-violet-100 text-violet-700 dark:bg-violet-950/80 dark:text-violet-300" },
+      "Английский язык": { badge: "Языки", color: "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300" },
+      "Англ. язык (факт.)": { badge: "Факультатив", color: "bg-amber-100/70 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300" },
+      "Узбекский язык": { badge: "Языки", color: "bg-teal-100 text-teal-700 dark:bg-teal-950/80 dark:text-teal-300" },
+      "Русский язык": { badge: "Языки", color: "bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300" },
+      "Литература": { badge: "Гуманит.", color: "bg-pink-100 text-pink-700 dark:bg-pink-950/80 dark:text-pink-300" },
+      "Всемирная история": { badge: "История", color: "bg-orange-100 text-orange-700 dark:bg-orange-950/80 dark:text-orange-300" },
+      "История Узб": { badge: "История", color: "bg-orange-100 text-orange-700 dark:bg-orange-950/80 dark:text-orange-300" },
+      "ОГП": { badge: "Право", color: "bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300" },
+      "География": { badge: "Науки", color: "bg-lime-100 text-lime-700 dark:bg-lime-950/80 dark:text-lime-300" },
+      "Физкультура": { badge: "Спорт", color: "bg-sky-100 text-sky-700 dark:bg-sky-950/80 dark:text-sky-300" },
+      "НВП": { badge: "Подготовка", color: "bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300" },
+      "Час будущего": { badge: "Классный час", color: "bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-950/80 dark:text-fuchsia-300" },
+      "Воспитание": { badge: "Гуманит.", color: "bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-300" }
+    };
+
+    // Полное расписание по дням недели (1 = Пн ... 6 = Сб)
+    const SCHEDULE_DATA = {
+      1: [
+        { num: 1, subject: "Час будущего", teacher: "Устемирова Г.А." },
+        { num: 2, subject: "Химия", teacher: "Джакипов У.Т." },
+        { num: 3, subject: "Англ. язык (факт.)", teacher: "Нет учителя" },
+        { num: 4, subject: "Англ. язык (факт.)", teacher: "Нет учителя" },
+        { num: 5, subject: "Алгебра", teacher: "Бобоназаров М.А." },
+        { num: 6, subject: "НВП", teacher: "Улугбоев Ш.Н." }
+      ],
+      2: [
+        { num: 1, subject: "Химия", teacher: "Джакипов У.Т." },
+        { num: 2, subject: "Всемирная история", teacher: "Муслимова Г.С." },
+        { num: 3, subject: "Физика", teacher: "Xudoyberdiyev F..." },
+        { num: 4, subject: "Физкультура", split: { g1: "Абдуллаев Б.Ш.", g2: "Эргашова Ф.Н." } },
+        { num: 5, subject: "ОГП", teacher: "Худойкулова О.Н." },
+        { num: 6, subject: "География", teacher: "Кабулова Г.Х." }
+      ],
+      3: [
+        { num: 1, subject: "Английский язык", split: { g1: "Кутлумуратова Н...", g2: "Нурматова Г.М." } },
+        { num: 2, subject: "Узбекский язык", split: { g1: "Устемирова Г.А.", g2: "Нишанова Х.А." } },
+        { num: 3, subject: "Воспитание", teacher: "Амирова А." },
+        { num: 4, subject: "НВП", teacher: "Улугбоев Ш.Н." },
+        { num: 5, subject: "Информатика", split: { g1: "Исмаилов Р.А.", g2: "Мерзагалямова А..." } },
+        { num: 6, subject: "Алгебра", teacher: "Бобоназаров М.А." }
+      ],
+      4: [
+        { num: 1, subject: "Англ. язык (факт.)", teacher: "Нет учителя" },
+        { num: 2, subject: "Англ. язык (факт.)", teacher: "Нет учителя" },
+        { num: 3, subject: "Русский язык", teacher: "ЮСУПОВА М." },
+        { num: 4, subject: "Литература", teacher: "ЮСУПОВА М." },
+        { num: 5, subject: "Английский язык", split: { g1: "Кутлумуратова Н...", g2: "Нурматова Г.М." } },
+        { num: 6, subject: "Узбекский язык", split: { g1: "Устемирова Г.А.", g2: "Нишанова Х.А." } }
+      ],
+      5: [
+        { num: 1, subject: "Алгебра", teacher: "Бобоназаров М.А." },
+        { num: 2, subject: "Биология", teacher: "Рашидова М.Г." },
+        { num: 3, subject: "Геометрия", teacher: "Бобоназаров М.А." },
+        { num: 4, subject: "Физкультура", split: { g1: "Абдуллаев Б.Ш.", g2: "Эргашова Ф.Н." } },
+        { num: 5, subject: "Литература", teacher: "ЮСУПОВА М." },
+        { num: 6, subject: "Физика", teacher: "Xudoyberdiyev F..." }
+      ],
+      6: [
+        { num: 1, subject: "Биология", teacher: "Рашидова М.Г." },
+        { num: 2, subject: "География", teacher: "Кабулова Г.Х." },
+        { num: 3, subject: "История Узб", teacher: "Муслимова Г.С." },
+        { num: 4, subject: "Узбекский язык", split: { g1: "Устемирова Г.А.", g2: "Нишанова Х.А." } },
+        { num: 5, subject: "Информатика", split: { g1: "Исмаилов Р.А.", g2: "Мерзагалямова А..." } },
+        { num: 6, subject: "Геометрия", teacher: "Бобоназаров М.А." }
+      ]
+    };
+
+    // =========================================================================
+    // 2. СОСТОЯНИЕ ПРИЛОЖЕНИЯ
+    // =========================================================================
+    function getActualSchoolDay() {
+      const jsDay = new Date().getDay(); // 0 = Вс, 1 = Пн ... 6 = Сб
+      return (jsDay >= 1 && jsDay <= 6) ? jsDay : 1; // В воскресенье по умолчанию Пн
+    }
+
+    let state = {
+      selectedDay: getActualSchoolDay(),
+      subgroup: localStorage.getItem('10d_subgroup') || 'all',
+      widgetMode: localStorage.getItem('10d_widget_mode') === 'true',
+      simulatedMinutes: null // Если не null, используется вместо текущего времени (в минутах от начала дня)
+    };
+
+    // Поддержка URL-параметра ?widget=1 для автоматического запуска в режиме виджета
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('widget') === '1') {
+      state.widgetMode = true;
+    }
+
+    // =========================================================================
+    // 3. ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ВРЕМЕНИ И СТАТУСА
+    // =========================================================================
+    function timeStrToMinutes(str) {
+      const [h, m] = str.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function getCurrentTimeInfo() {
+      const now = new Date();
+      if (state.simulatedMinutes !== null) {
+        return {
+          totalMinutes: state.simulatedMinutes,
+          seconds: 0,
+          isSimulated: true
+        };
+      }
+      return {
+        totalMinutes: now.getHours() * 60 + now.getMinutes(),
+        seconds: now.getSeconds(),
+        isSimulated: false
+      };
+    }
+
+    function formatCountdown(targetMinutes, currentTotalMinutes, currentSeconds) {
+      const diffTotalSeconds = (targetMinutes * 60) - (currentTotalMinutes * 60 + currentSeconds);
+      if (diffTotalSeconds <= 0) return "00:00";
+      const mins = Math.floor(diffTotalSeconds / 60);
+      const secs = diffTotalSeconds % 60;
+      if (mins >= 60) {
+        const hrs = Math.floor(mins / 60);
+        const remMins = mins % 60;
+        return `${hrs}ч ${String(remMins).padStart(2, '0')}м`;
+      }
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function formatTeacherText(lesson) {
+      if (!lesson.split) return lesson.teacher;
+      if (state.subgroup === '1') return `${lesson.split.g1} (1 гр.)`;
+      if (state.subgroup === '2') return `${lesson.split.g2} (2 гр.)`;
+      return `1 гр: ${lesson.split.g1} • 2 гр: ${lesson.split.g2}`;
+    }
+
+    // =========================================================================
+    // 4. ОБНОВЛЕНИЕ ЖИВОГО БАННЕРА СТАТУСА
+    // =========================================================================
+    function updateLiveBanner() {
+      const jsDay = new Date().getDay();
+      const isSunday = (jsDay === 0 && state.simulatedMinutes === null);
+      const activeDay = (jsDay >= 1 && jsDay <= 6) ? jsDay : 1;
+      const lessons = SCHEDULE_DATA[activeDay] || [];
+      const { totalMinutes, seconds, isSimulated } = getCurrentTimeInfo();
+
+      const statusLabel = document.getElementById('liveStatusLabel');
+      const mainTitle = document.getElementById('liveMainTitle');
+      const subInfo = document.getElementById('liveSubInfo');
+      const countdownEl = document.getElementById('liveCountdown');
+      const pulseEl = document.getElementById('livePulse');
+      const simBadge = document.getElementById('simBadge');
+
+      simBadge.classList.toggle('hidden', !isSimulated);
+
+      if (isSunday) {
+        statusLabel.textContent = "Выходной день";
+        mainTitle.textContent = "Сегодня воскресенье";
+        subInfo.textContent = "Первый урок в понедельник в 08:00 — " + lessons[0].subject;
+        countdownEl.textContent = "Отдых";
+        pulseEl.className = "w-2 h-2 rounded-full bg-amber-300";
+        return { activeLessonNum: null };
+      }
+
+      const firstStart = timeStrToMinutes(BELL_SCHEDULE[0].start);
+      const lastEnd = timeStrToMinutes(BELL_SCHEDULE[BELL_SCHEDULE.length - 1].end);
+
+      // До начала уроков
+      if (totalMinutes < firstStart) {
+        const firstLesson = lessons[0];
+        statusLabel.textContent = "Скоро начало • 1-й урок";
+        mainTitle.textContent = firstLesson.subject;
+        subInfo.textContent = `${BELL_SCHEDULE[0].start} • ${formatTeacherText(firstLesson)}`;
+        countdownEl.textContent = formatCountdown(firstStart, totalMinutes, seconds);
+        pulseEl.className = "w-2 h-2 rounded-full bg-sky-300 animate-pulse";
+        return { activeLessonNum: null, nextLessonNum: 1 };
+      }
+
+      // После окончания всех уроков
+      if (totalMinutes >= lastEnd) {
+        statusLabel.textContent = "День завершён";
+        mainTitle.textContent = "Уроки закончились";
+        const nextDayNum = activeDay === 6 ? 1 : activeDay + 1;
+        const nextDayFirst = SCHEDULE_DATA[nextDayNum][0];
+        subInfo.textContent = `Далее (${DAY_NAMES[nextDayNum].short}): ${nextDayFirst.subject} в 08:00`;
+        countdownEl.textContent = "Готово";
+        pulseEl.className = "w-2 h-2 rounded-full bg-slate-300";
+        return { activeLessonNum: null };
+      }
+
+      // Проверка: идёт урок или перемена
+      for (let i = 0; i < BELL_SCHEDULE.length; i++) {
+        const bell = BELL_SCHEDULE[i];
+        const startM = timeStrToMinutes(bell.start);
+        const endM = timeStrToMinutes(bell.end);
+        const lesson = lessons[i];
+
+        if (totalMinutes >= startM && totalMinutes < endM) {
+          statusLabel.textContent = `Идёт ${bell.num}-й урок • до звонка`;
+          mainTitle.textContent = lesson.subject;
+          subInfo.textContent = `${bell.start}–${bell.end} • ${formatTeacherText(lesson)}`;
+          countdownEl.textContent = formatCountdown(endM, totalMinutes, seconds);
+          pulseEl.className = "w-2 h-2 rounded-full bg-emerald-300 animate-ping";
+          return { activeLessonNum: bell.num };
+        }
+
+        // Если сейчас перемена перед следующим уроком
+        if (i < BELL_SCHEDULE.length - 1) {
+          const nextBell = BELL_SCHEDULE[i + 1];
+          const nextStartM = timeStrToMinutes(nextBell.start);
+          if (totalMinutes >= endM && totalMinutes < nextStartM) {
+            const nextLesson = lessons[i + 1];
+            statusLabel.textContent = `Перемена • далее ${nextBell.num}-й урок`;
+            mainTitle.textContent = nextLesson.subject;
+            subInfo.textContent = `Начало в ${nextBell.start} • ${formatTeacherText(nextLesson)}`;
+            countdownEl.textContent = formatCountdown(nextStartM, totalMinutes, seconds);
+            pulseEl.className = "w-2 h-2 rounded-full bg-amber-300 animate-pulse";
+            return { activeLessonNum: null, nextLessonNum: nextBell.num };
+          }
+        }
+      }
+
+      return { activeLessonNum: null };
+    }
+
+    // =========================================================================
+    // 5. ОТРИСОВКА ИНТЕРФЕЙСА И КАРТОЧЕК УРОКОВ
+    // =========================================================================
+    function renderSchedule() {
+      const container = document.getElementById('lessonsContainer');
+      const lessons = SCHEDULE_DATA[state.selectedDay] || [];
+      const actualToday = getActualSchoolDay();
+      const isViewingToday = (state.selectedDay === actualToday && new Date().getDay() !== 0);
+
+      // Обновление заголовка дня
+      document.getElementById('selectedDayFullTitle').textContent = DAY_NAMES[state.selectedDay].full;
+      document.getElementById('todayBadge').classList.toggle('hidden', !isViewingToday);
+
+      // Обновление активных вкладок дней
+      document.querySelectorAll('.day-tab').forEach(btn => {
+        const dayNum = Number(btn.dataset.day);
+        const isActive = dayNum === state.selectedDay;
+        if (isActive) {
+          btn.className = "day-tab py-2 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs transition-all";
+        } else {
+          btn.className = "day-tab py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-all";
+        }
+      });
+
+      // Обновление активного фильтра подгрупп
+      document.querySelectorAll('.group-pill').forEach(btn => {
+        const isActive = btn.dataset.group === state.subgroup;
+        if (isActive) {
+          btn.className = "group-pill px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-2xs transition-all";
+        } else {
+          btn.className = "group-pill px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-all";
+        }
+      });
+
+      // Получаем статус текущего урока для подсветки карточки
+      const liveStatus = updateLiveBanner();
+
+      // Генерация HTML карточек
+      container.innerHTML = lessons.map((lesson, idx) => {
+        const bell = BELL_SCHEDULE[idx];
+        const styleInfo = SUBJECT_STYLES[lesson.subject] || { badge: "Урок", color: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300" };
+        
+        const isCurrentLesson = isViewingToday && liveStatus.activeLessonNum === lesson.num;
+        const isNextLesson = isViewingToday && liveStatus.nextLessonNum === lesson.num;
+
+        // Формирование блока преподавателей с учётом фильтра подгруппы
+        let teacherHTML = '';
+        if (lesson.split) {
+          if (state.subgroup === '1') {
+            teacherHTML = `
+              <div class="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 font-medium">
+                <span class="px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold">1 гр</span>
+                <span class="truncate">${lesson.split.g1}</span>
+              </div>`;
+          } else if (state.subgroup === '2') {
+            teacherHTML = `
+              <div class="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 font-medium">
+                <span class="px-1.5 py-0.2 rounded bg-violet-50 dark:bg-violet-950/70 text-violet-600 dark:text-violet-400 text-[10px] font-bold">2 гр</span>
+                <span class="truncate">${lesson.split.g2}</span>
+              </div>`;
+          } else {
+            teacherHTML = `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 mt-1">
+                <div class="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                  <span class="shrink-0 px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold">1 гр</span>
+                  <span class="truncate">${lesson.split.g1}</span>
+                </div>
+                <div class="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                  <span class="shrink-0 px-1.5 py-0.2 rounded bg-violet-50 dark:bg-violet-950/80 text-violet-600 dark:text-violet-400 text-[10px] font-bold">2 гр</span>
+                  <span class="truncate">${lesson.split.g2}</span>
+                </div>
+              </div>`;
+          }
+        } else {
+          const isNoTeacher = lesson.teacher === "Нет учителя";
+          teacherHTML = `
+            <p class="text-xs ${isNoTeacher ? 'text-slate-400 dark:text-slate-500 italic' : 'text-slate-500 dark:text-slate-400'} truncate">
+              ${lesson.teacher}
+            </p>`;
+        }
+
+        // Классы подсветки карточки
+        let cardBorderClasses = "bg-white dark:bg-slate-900/90 border-slate-200/75 dark:border-slate-800/90";
+        if (isCurrentLesson) {
+          cardBorderClasses = "bg-indigo-50/70 dark:bg-indigo-950/30 border-indigo-400 dark:border-indigo-500 ring-1 ring-indigo-400/40";
+        } else if (isNextLesson) {
+          cardBorderClasses = "bg-amber-50/50 dark:bg-amber-950/20 border-amber-300/80 dark:border-amber-700/70";
+        }
+
+        const paddingClass = state.widgetMode ? "p-2.5 rounded-xl" : "p-3.5 rounded-2xl";
+
+        return `
+          <article class="${cardBorderClasses} ${paddingClass} border shadow-2xs transition-all flex items-start gap-3">
+            <!-- Номер урока и время -->
+            <div class="shrink-0 flex flex-col items-center justify-center w-14 sm:w-16 pt-0.5">
+              <span class="w-6 h-6 rounded-lg flex items-center justify-center text-xs font-extrabold ${isCurrentLesson ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">
+                ${lesson.num}
+              </span>
+              <span class="text-[11px] font-semibold text-slate-700 dark:text-slate-300 mt-1 tabular-nums">
+                ${bell.start}
+              </span>
+              <span class="text-[10px] text-slate-400 dark:text-slate-500 tabular-nums leading-none">
+                ${bell.end}
+              </span>
+            </div>
+
+            <!-- Разделитель -->
+            <div class="w-px self-stretch bg-slate-100 dark:bg-slate-800"></div>
+
+            <!-- Предмет и учитель -->
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2 mb-0.5">
+                <h3 class="text-sm sm:text-[15px] font-bold text-slate-900 dark:text-white truncate">
+                  ${lesson.subject}
+                </h3>
+                ${!state.widgetMode ? `
+                  <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-md ${styleInfo.color}">
+                    ${styleInfo.badge}
+                  </span>
+                ` : ''}
+              </div>
+              ${teacherHTML}
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 6. ОБРАБОТЧИКИ ДЕЙСТВИЙ ПОЛЬЗОВАТЕЛЯ
+    // =========================================================================
+    function selectDay(dayNum) {
+      state.selectedDay = dayNum;
+      renderSchedule();
+    }
+
+    function selectSubgroup(group) {
+      state.subgroup = group;
+      localStorage.setItem('10d_subgroup', group);
+      renderSchedule();
+    }
+
+    function toggleWidgetMode() {
+      state.widgetMode = !state.widgetMode;
+      localStorage.setItem('10d_widget_mode', state.widgetMode);
+      applyWidgetModeUI();
+      renderSchedule();
+    }
+
+    function applyWidgetModeUI() {
+      const app = document.getElementById('app');
+      const footer = document.getElementById('appFooter');
+      const btn = document.getElementById('widgetModeBtn');
+
+      if (state.widgetMode) {
+        app.className = "max-w-md mx-auto px-2.5 pt-2.5 pb-4";
+        footer.classList.add('hidden');
+        btn.classList.add('ring-2', 'ring-indigo-500/50', 'bg-indigo-50', 'dark:bg-indigo-950/60');
+      } else {
+        app.className = "max-w-lg mx-auto px-4 pt-4 pb-12 sm:pt-6";
+        footer.classList.remove('hidden');
+        btn.classList.remove('ring-2', 'ring-indigo-500/50', 'bg-indigo-50', 'dark:bg-indigo-950/60');
+      }
+    }
+
+    // Симуляция времени для проверки работы баннера
+    function toggleSimPanel() {
+      document.getElementById('simPanel').classList.toggle('hidden');
+    }
+
+    function applySimulatedTime() {
+      const val = document.getElementById('simTimeInput').value;
+      if (!val) return;
+      state.simulatedMinutes = timeStrToMinutes(val);
+      renderSchedule();
+    }
+
+    function setQuickSim(timeStr) {
+      document.getElementById('simTimeInput').value = timeStr;
+      state.simulatedMinutes = timeStrToMinutes(timeStr);
+      renderSchedule();
+    }
+
+    function resetSimulatedTime() {
+      state.simulatedMinutes = null;
+      renderSchedule();
+      showToast("Возвращено реальное время");
+    }
+
+    // Копирование расписания в буфер обмена
+    function copyDaySchedule() {
+      const dayInfo = DAY_NAMES[state.selectedDay];
+      const lessons = SCHEDULE_DATA[state.selectedDay] || [];
+      const groupNote = state.subgroup === 'all' ? 'Все подгруппы' : `${state.subgroup}-я подгруппа`;
+
+      const lines = [
+        `📚 Расписание 10-D • ${dayInfo.full} (${groupNote})`,
+        `────────────────────`
+      ];
+
+      lessons.forEach((lesson, idx) => {
+        const bell = BELL_SCHEDULE[idx];
+        let teacher = lesson.teacher;
+        if (lesson.split) {
+          if (state.subgroup === '1') teacher = lesson.split.g1;
+          else if (state.subgroup === '2') teacher = lesson.split.g2;
+          else teacher = `1 гр: ${lesson.split.g1} / 2 гр: ${lesson.split.g2}`;
+        }
+        lines.push(`${lesson.num}. ${bell.start}–${bell.end} | ${lesson.subject} (${teacher})`);
+      });
+
+      const textToCopy = lines.join('\n');
+
+      // Безопасное копирование через textarea + execCommand (работает внутри iFrame и WebView)
+      const textarea = document.createElement('textarea');
+      textarea.value = textToCopy;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(`Расписание на ${dayInfo.full.toLowerCase()} скопировано!`);
+      } catch (err) {
+        showToast("Не удалось скопировать текст");
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // Всплывающее уведомление (Toast)
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      const toastText = document.getElementById('toastText');
+      toastText.textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    // =========================================================================
+    // 7. ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      // Форматируем текущую дату в шапке
+      const now = new Date();
+      const options = { day: 'numeric', month: 'long', weekday: 'short' };
+      const formattedDate = now.toLocaleDateString('ru-RU', options);
+      document.getElementById('currentDateSubtitle').textContent = `2026/2027 • Сегодня: ${formattedDate}`;
+
+      applyWidgetModeUI();
+      renderSchedule();
+
+      // Обновляем живой таймер каждую секунду
+      setInterval(() => {
+        updateLiveBanner();
+      }, 1000);
+    });
+  </script>
+</body>
+</html>
